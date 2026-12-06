@@ -1,199 +1,131 @@
 // ==================================================
-// FINAL PROJECT BASIS DATA LANJUT
-// Kelompok 3 - Sistem Penyewaan Peralatan Camping
-// 01_schema.js
-// Pembuatan Collection dan Schema Validation
+// PEMBUATAN DATABASE DAN COLLECTION
 // ==================================================
 
-const d = db.getSiblingDB("db_camping");
+(() => {
+    const d = db.getSiblingDB(process.env.CAMPING_DB || "db_camping");
 
-print("========================================");
-print("PEMBUATAN DATABASE DAN COLLECTION");
-print("========================================");
-
-// Pengamanan agar data lama tidak terhapus
-const collections = [
-    "anggota",
-    "cabang",
-    "peralatan",
-    "penyewaan",
-    "ulasan"
-];
-
-if (d.getCollectionNames().some(n => collections.includes(n))) {
-    throw new Error(
-        "Collection sudah tersedia. Periksa database sebelum mengulang schema."
-    );
-}
-
-// 1. Collection anggota
-d.createCollection("anggota");
-
-// 2. Collection cabang
-d.createCollection("cabang");
-
-// 3. Collection peralatan
-d.createCollection("peralatan", {
-    validator: {
-        $jsonSchema: {
+    // Konfigurasi schema validation
+    const aturan = {
+        peralatan: {
             bsonType: "object",
-            required: [
-                "noPeralatan",
-                "kategori",
-                "hargaSewa",
-                "stok"
-            ],
+            required: ["noPeralatan", "kategori", "hargaSewa", "stok"],
             properties: {
-                kategori: {
-                    bsonType: "string"
-                },
-                hargaSewa: {
-                    bsonType: "number",
-                    minimum: 0
-                },
-                stok: {
-                    bsonType: "number",
-                    minimum: 0
-                }
+                kategori: { bsonType: "string" },
+                hargaSewa: { bsonType: "number", minimum: 0 },
+                stok: { bsonType: "number", minimum: 0 }
+            }
+        },
+        penyewaan: {
+            bsonType: "object",
+            required: ["noTransaksi", "tanggalMulai", "noAnggota", "kodeCabang", "items", "totalBiaya"],
+            properties: {
+                tanggalMulai: { bsonType: "date" },
+                items: { bsonType: "array" },
+                totalBiaya: { bsonType: "number", minimum: 0 }
+            }
+        },
+        ulasan: {
+            bsonType: "object",
+            required: ["noTransaksi", "noPeralatan", "bintang"],
+            properties: {
+                bintang: { bsonType: "number", minimum: 1, maximum: 5 }
             }
         }
-    },
-    validationLevel: "strict",
-    validationAction: "error"
-});
+    };
 
-// 4. Collection penyewaan
-d.createCollection("penyewaan", {
-    validator: {
-        $jsonSchema: {
-            bsonType: "object",
-            required: [
-                "noTransaksi",
-                "tanggalMulai",
-                "noAnggota",
-                "kodeCabang",
-                "items",
-                "totalBiaya"
-            ],
-            properties: {
-                tanggalMulai: {
-                    bsonType: "date"
-                },
-                items: {
-                    bsonType: "array"
-                },
-                totalBiaya: {
-                    bsonType: "number",
-                    minimum: 0
-                }
-            }
-        }
-    },
-    validationLevel: "strict",
-    validationAction: "error"
-});
+    const namaKoleksi = ["cabang", "anggota", "peralatan", "penyewaan", "ulasan"];
+    const tersedia = d.getCollectionNames();
 
-// 5. Collection ulasan
-d.createCollection("ulasan", {
-    validator: {
-        $jsonSchema: {
-            bsonType: "object",
-            required: [
-                "noTransaksi",
-                "noPeralatan",
-                "bintang"
-            ],
-            properties: {
-                bintang: {
-                    bsonType: "number",
-                    minimum: 1,
-                    maximum: 5
-                }
-            }
-        }
-    },
-    validationLevel: "strict",
-    validationAction: "error"
-});
+    print("========================================");
+    print("PEMBUATAN DATABASE DAN COLLECTION");
+    print("========================================");
+    print("Database: " + d.getName());
 
-print("Database: " + d.getName());
-print("Collection yang berhasil dibuat:");
-printjson(d.getCollectionNames());
+    // Pembuatan collection atau pembaruan validator tanpa penghapusan data
+    for (const nama of namaKoleksi) {
+        const opsi = aturan[nama] ? {
+            validator: { $jsonSchema: aturan[nama] },
+            validationLevel: "strict",
+            validationAction: "error"
+        } : {};
 
-// ==================================================
-// PENGUJIAN SCHEMA VALIDATION
-// ==================================================
-
-print("\n========================================");
-print("PENGUJIAN DATA TIDAK VALID");
-print("========================================");
-
-let berhasil = 0;
-
-function coba(keterangan, operasi) {
-    try {
-        operasi();
-        print("GAGAL: Data tidak ditolak - " + keterangan);
-    } catch (e) {
-        if (e.code === 121) {
-            berhasil++;
-            print(
-                "DITOLAK (DocumentValidationFailure): "
-                + keterangan
-            );
+        if (!tersedia.includes(nama)) {
+            const hasil = d.createCollection(nama, opsi);
+            if (hasil.ok !== 1) throw new Error("Gagal membuat collection: " + nama);
+            print(nama + ": dibuat.");
+        } else if (aturan[nama]) {
+            const hasil = d.runCommand({ collMod: nama, ...opsi });
+            if (hasil.ok !== 1) throw new Error("Gagal memperbarui validator: " + nama);
+            print(nama + ": validator diperbarui.");
         } else {
-            throw e;
+            print(nama + ": sudah tersedia.");
         }
     }
-}
+    print("Collection proyek:");
+    printjson(d.getCollectionNames().filter(nama => namaKoleksi.includes(nama)).sort());
 
-// Pengujian 1: Bintang melebihi batas
-coba("Ulasan bintang 6", () =>
-    d.ulasan.insertOne({
-        noTransaksi: "TR-X",
-        noPeralatan: "ALT-1",
+    // ==================================================
+    // PENGUJIAN DATA TIDAK VALID
+    // ==================================================
+
+    print("\n========================================");
+    print("PENGUJIAN DATA TIDAK VALID");
+    print("========================================");
+
+    let berhasil = 0;
+
+    // Pengujian penolakan validator berdasarkan kode galat 121
+    function coba(nama, dokumen, keterangan) {
+        const id = new ObjectId();
+        try {
+            d[nama].insertOne({ _id: id, ...dokumen });
+        } catch (e) {
+            if (e.code !== 121) throw e;
+            berhasil++;
+            print("DITOLAK (DocumentValidationFailure): " + keterangan);
+            return;
+        }
+        // Pembersihan dokumen uji jika validator gagal menolak data
+        d[nama].deleteOne({ _id: id });
+        print("TIDAK DITOLAK: " + keterangan);
+    }
+
+    const kodeUji = "UJI-" + new ObjectId().toHexString();
+
+    coba("ulasan", {
+        noTransaksi: "TR-" + kodeUji,
+        noPeralatan: "ALT-" + kodeUji,
+        noAnggota: "MBR-01",
         bintang: 6
-    })
-);
+    }, "Ulasan bintang 6");
 
-// Pengujian 2: Atribut wajib tidak tersedia
-coba("Peralatan tanpa kategori", () =>
-    d.peralatan.insertOne({
-        noPeralatan: "ALT-X",
+    coba("peralatan", {
+        noPeralatan: "ALT-" + kodeUji + "-1",
         hargaSewa: 1000,
         stok: 1
-    })
-);
+    }, "Peralatan tanpa kategori");
 
-// Pengujian 3: Tipe data tidak sesuai
-coba("Stok bertipe teks", () =>
-    d.peralatan.insertOne({
-        noPeralatan: "ALT-X",
+    coba("peralatan", {
+        noPeralatan: "ALT-" + kodeUji + "-2",
         kategori: "Tenda",
         hargaSewa: 1000,
         stok: "banyak"
-    })
-);
+    }, "Stok bertipe teks");
 
-// Pengujian 4: Total biaya negatif
-coba("Total biaya negatif", () =>
-    d.penyewaan.insertOne({
-        noTransaksi: "TR-X",
-        tanggalMulai: new Date(),
+    coba("penyewaan", {
+        noTransaksi: "TR-" + kodeUji,
+        tanggalMulai: new Date("2026-08-01T00:00:00Z"),
         noAnggota: "MBR-01",
         kodeCabang: "CB-01",
         items: [],
         totalBiaya: -5000
-    })
-);
+    }, "Total biaya negatif");
 
-print("\n========================================");
-print("HASIL PENGUJIAN");
-print("========================================");
-print("Berhasil ditolak: " + berhasil + "/4");
-
-if (berhasil !== 4) {
-    throw new Error("Pengujian validator belum berhasil seluruhnya.");
-}
-
-print("Pembuatan schema selesai.");
+    print("\n========================================");
+    print("HASIL PENGUJIAN");
+    print("========================================");
+    print("Berhasil ditolak: " + berhasil + "/4");
+    if (berhasil !== 4) throw new Error("Pengujian validator tidak lulus.");
+    print("Pembuatan schema selesai.");
+})();

@@ -3,13 +3,12 @@
 // ==================================================
 
 (() => {
-    const d = db.getSiblingDB("db_camping");
+    const d = db.getSiblingDB(process.env.CAMPING_DB || "db_camping");
 
     // Konfigurasi pembangkitan data
     const SEED = 2026;
-    // Reset dokumen dinonaktifkan secara default.
-    // Reset tidak menghapus collection dan schema validation.
-    const RESET_DATA = false;
+    // Reset dokumen memerlukan persetujuan eksplisit sesuai nama database.
+    const RESET_DATA = process.env.CAMPING_RESET_DB === d.getName();
     const TARGET = { cabang: 30, anggota: 300, peralatan: 80, penyewaan: 5000 };
     const HARI = 86400000;
     const tanggal = s => new Date(s + "T00:00:00Z");
@@ -195,13 +194,24 @@
     const ada = d.getCollectionNames();
     wajib(namaKoleksi.every(n => ada.includes(n)), "Collection belum lengkap. Schema database belum tersedia.");
     const sebelum = namaKoleksi.map(n => ({ nama:n, jumlah:d[n].countDocuments({}) }));
-    if (sebelum.some(x => x.jumlah>0) && !RESET_DATA) {
-        print("Data sudah tersedia. Tidak ada data yang dihapus.");
-        printjson(sebelum);
-        throw new Error("Reset data diblokir karena RESET_DATA bernilai false.");
+    if (sebelum.some(x => x.jumlah > 0) && !RESET_DATA) {
+        print("DATA SEED - " + d.getName());
+        print("Fixed seed: " + SEED);
+        for (const x of sebelum) print(x.nama + ": " + x.jumlah + " dokumen");
+        if (!sebelum.every(x => x.jumlah === data[x.nama].length)) {
+            throw new Error("Jumlah dokumen berbeda dari target seed. Reset memerlukan CAMPING_RESET_DB sesuai nama database.");
+        }
+        print("Jumlah dokumen sesuai target. Data yang tersedia dipertahankan.");
+        print("Pembangkitan ulang tidak dilakukan karena reset belum diaktifkan.");
+        return;
     }
     // Pengosongan dokumen tanpa menghapus schema validation
-    if (RESET_DATA) for (const n of ["ulasan","penyewaan","peralatan","anggota","cabang"]) d[n].deleteMany({});
+    if (RESET_DATA) {
+        print("Reset dokumen: " + d.getName());
+        for (const n of ["ulasan", "penyewaan", "peralatan", "anggota", "cabang"]) {
+            d[n].deleteMany({});
+        }
+    }
     // Penyisipan data dalam batch 1.000 dokumen
     for (const n of namaKoleksi) {
         for (let i = 0; i < data[n].length; i += 1000) d[n].insertMany(data[n].slice(i, i + 1000));
@@ -211,7 +221,7 @@
     // ==================================================
 
     print("========================================");
-    print("DATA SEED - db_camping");
+    print("DATA SEED - " + d.getName());
     print("Fixed seed: " + SEED);
     print("========================================");
     for (const n of namaKoleksi) {
