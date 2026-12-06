@@ -8,6 +8,22 @@
 (() => {
     const d = db.getSiblingDB("db_camping");
 
+    // ==================================================
+    // FILTER VALIDITAS DATA
+    // Setiap pipeline diawali tahap $match dengan filter
+    // di bawah ini. Filter yang sama juga dipakai pada
+    // tahap verifikasi agar hasilnya dapat dicocokkan.
+    // ==================================================
+
+    // Hanya penyewaan dengan total biaya positif
+    const FILTER_BERBAYAR = { totalBiaya: { $gt: 0 } };
+    // Hanya penyewaan dengan durasi minimal 1 hari
+    const FILTER_DURASI_VALID = { durasiSewa: { $gte: 1 } };
+    // Hanya ulasan dengan nilai bintang 1 sampai 5
+    const FILTER_BINTANG_VALID = { bintang: { $gte: 1, $lte: 5 } };
+    // Hanya peralatan dengan stok tidak negatif
+    const FILTER_STOK_VALID = { stok: { $gte: 0 } };
+
     function judul(teks) {
         print("\n========================================");
         print(teks);
@@ -46,14 +62,15 @@
         "Data belum tersedia. Jalankan 02_seed.js terlebih dahulu."
     );
 
-    const totalPendapatanSemua = d.penyewaan.aggregate([
+    const totalPendapatanBerbayar = d.penyewaan.aggregate([
+        { $match: FILTER_BERBAYAR },
         {
             $group: {
                 _id: null,
                 total: { $sum: "$totalBiaya" }
             }
         }
-    ]).toArray()[0].total;
+    ]).toArray()[0]?.total ?? 0;
 
     print("========================================");
     print("AGGREGATION PIPELINE - db_camping");
@@ -61,7 +78,7 @@
     print("Jumlah penyewaan : " + jumlahPenyewaan);
     print("Jumlah peralatan : " + jumlahPeralatan);
     print("Jumlah ulasan    : " + jumlahUlasan);
-    print("Total pendapatan : " + totalPendapatanSemua);
+    print("Total pendapatan (penyewaan berbayar): " + totalPendapatanBerbayar);
 
     // ==================================================
     // 1. PENDAPATAN PER CABANG
@@ -72,6 +89,7 @@
     judul("1. PENDAPATAN PER CABANG");
 
     const pendapatanCabang = d.penyewaan.aggregate([
+        { $match: FILTER_BERBAYAR },
         {
             $group: {
                 _id: "$kodeCabang",
@@ -114,6 +132,7 @@
     judul("2. PENDAPATAN BULANAN");
 
     const pendapatanBulanan = d.penyewaan.aggregate([
+        { $match: FILTER_BERBAYAR },
         {
             $group: {
                 _id: {
@@ -144,6 +163,7 @@
     judul("3. PERALATAN PALING SERING DISEWA (TOP 5)");
 
     const peralatanTerlaris = d.penyewaan.aggregate([
+        { $match: FILTER_DURASI_VALID },
         { $unwind: "$items" },
         {
             $group: {
@@ -179,6 +199,7 @@
     judul("4. RATA-RATA ULASAN PER KATEGORI");
 
     const ratingKategori = d.ulasan.aggregate([
+        { $match: FILTER_BINTANG_VALID },
         {
             $lookup: {
                 from: "peralatan",
@@ -217,6 +238,7 @@
     judul("5. ANGGOTA PALING AKTIF (TOP 5)");
 
     const anggotaAktif = d.penyewaan.aggregate([
+        { $match: FILTER_BERBAYAR },
         {
             $group: {
                 _id: "$noAnggota",
@@ -257,6 +279,7 @@
     judul("6. RINGKASAN STOK PER CABANG");
 
     const stokCabang = d.peralatan.aggregate([
+        { $match: FILTER_STOK_VALID },
         {
             $group: {
                 _id: "$kodeCabang",
@@ -291,6 +314,7 @@
     judul("7. DISTRIBUSI DURASI SEWA");
 
     const distribusiDurasi = d.penyewaan.aggregate([
+        { $match: FILTER_DURASI_VALID },
         {
             $bucket: {
                 groupBy: "$durasiSewa",
@@ -320,21 +344,23 @@
 
     judul("VERIFIKASI HASIL AGREGASI");
 
+    const jumlahBerbayar = d.penyewaan.countDocuments(FILTER_BERBAYAR);
+
     cek(
-        "Jumlah transaksi per cabang sama dengan jumlah penyewaan",
-        jumlahkan(pendapatanCabang, "jumlahTransaksi") === jumlahPenyewaan
+        "Jumlah transaksi per cabang sama dengan jumlah penyewaan berbayar",
+        jumlahkan(pendapatanCabang, "jumlahTransaksi") === jumlahBerbayar
     );
     cek(
         "Total pendapatan per cabang sama dengan total keseluruhan",
-        jumlahkan(pendapatanCabang, "totalPendapatan") === totalPendapatanSemua
+        jumlahkan(pendapatanCabang, "totalPendapatan") === totalPendapatanBerbayar
     );
     cek(
-        "Jumlah transaksi per bulan sama dengan jumlah penyewaan",
-        jumlahkan(pendapatanBulanan, "jumlahTransaksi") === jumlahPenyewaan
+        "Jumlah transaksi per bulan sama dengan jumlah penyewaan berbayar",
+        jumlahkan(pendapatanBulanan, "jumlahTransaksi") === jumlahBerbayar
     );
     cek(
         "Total pendapatan per bulan sama dengan total keseluruhan",
-        jumlahkan(pendapatanBulanan, "totalPendapatan") === totalPendapatanSemua
+        jumlahkan(pendapatanBulanan, "totalPendapatan") === totalPendapatanBerbayar
     );
     cek(
         "Peralatan terlaris terurut dan maksimal 5 data",
@@ -345,8 +371,8 @@
         )
     );
     cek(
-        "Jumlah ulasan per kategori sama dengan jumlah ulasan",
-        jumlahkan(ratingKategori, "jumlahUlasan") === jumlahUlasan
+        "Jumlah ulasan per kategori sama dengan jumlah ulasan valid",
+        jumlahkan(ratingKategori, "jumlahUlasan") === d.ulasan.countDocuments(FILTER_BINTANG_VALID)
     );
     cek(
         "Rata-rata bintang berada pada rentang 1 sampai 5",
@@ -359,12 +385,12 @@
         anggotaAktif.every(x => typeof x.namaLengkap === "string")
     );
     cek(
-        "Jumlah alat per cabang sama dengan jumlah peralatan",
-        jumlahkan(stokCabang, "jumlahAlat") === jumlahPeralatan
+        "Jumlah alat per cabang sama dengan jumlah peralatan dengan stok valid",
+        jumlahkan(stokCabang, "jumlahAlat") === d.peralatan.countDocuments(FILTER_STOK_VALID)
     );
     cek(
-        "Jumlah transaksi per durasi sama dengan jumlah penyewaan",
-        jumlahkan(distribusiDurasi, "jumlahTransaksi") === jumlahPenyewaan
+        "Jumlah transaksi per durasi sama dengan jumlah penyewaan dengan durasi valid",
+        jumlahkan(distribusiDurasi, "jumlahTransaksi") === d.penyewaan.countDocuments(FILTER_DURASI_VALID)
     );
 
     print("\n========================================");
