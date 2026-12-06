@@ -1,19 +1,8 @@
-// ==================================================
-// FINAL PROJECT BASIS DATA LANJUT
-// Kelompok 3 - Sistem Penyewaan Peralatan Camping
-// 04_aggregation.js
+
 // Analisis Data dengan Aggregation Pipeline
-// ==================================================
 
 (() => {
     const d = db.getSiblingDB("db_camping");
-
-    // ==================================================
-    // FILTER VALIDITAS DATA
-    // Setiap pipeline diawali tahap $match dengan filter
-    // di bawah ini. Filter yang sama juga dipakai pada
-    // tahap verifikasi agar hasilnya dapat dicocokkan.
-    // ==================================================
 
     // Hanya penyewaan dengan total biaya positif
     const FILTER_BERBAYAR = { totalBiaya: { $gt: 0 } };
@@ -36,7 +25,6 @@
         }
     }
 
-    // Menjumlahkan satu field dari hasil aggregation
     function jumlahkan(hasil, field) {
         return hasil.reduce((total, x) => total + x[field], 0);
     }
@@ -80,12 +68,6 @@
     print("Jumlah ulasan    : " + jumlahUlasan);
     print("Total pendapatan (penyewaan berbayar): " + totalPendapatanBerbayar);
 
-    // ==================================================
-    // 1. PENDAPATAN PER CABANG
-    // Mengelompokkan penyewaan per cabang, lalu
-    // mengambil nama kota dari collection cabang
-    // ==================================================
-
     judul("1. PENDAPATAN PER CABANG");
 
     const pendapatanCabang = d.penyewaan.aggregate([
@@ -123,11 +105,6 @@
     print("Jumlah cabang dengan transaksi: " + pendapatanCabang.length);
     print("Menampilkan 5 cabang teratas:");
     printjson(pendapatanCabang.slice(0, 5));
-
-    // ==================================================
-    // 2. PENDAPATAN BULANAN
-    // Mengelompokkan penyewaan berdasarkan bulan mulai
-    // ==================================================
 
     judul("2. PENDAPATAN BULANAN");
 
@@ -190,12 +167,6 @@
 
     printjson(peralatanTerlaris);
 
-    // ==================================================
-    // 4. RATA-RATA ULASAN PER KATEGORI
-    // Menghubungkan ulasan dengan peralatan untuk
-    // mendapatkan kategorinya
-    // ==================================================
-
     judul("4. RATA-RATA ULASAN PER KATEGORI");
 
     const ratingKategori = d.ulasan.aggregate([
@@ -228,12 +199,6 @@
     ]).toArray();
 
     printjson(ratingKategori);
-
-    // ==================================================
-    // 5. ANGGOTA PALING AKTIF
-    // Menghitung jumlah sewa per anggota, lalu
-    // mengambil nama dari collection anggota
-    // ==================================================
 
     judul("5. ANGGOTA PALING AKTIF (TOP 5)");
 
@@ -270,12 +235,6 @@
 
     printjson(anggotaAktif);
 
-    // ==================================================
-    // 6. RINGKASAN STOK PER CABANG
-    // Menggunakan $cond untuk menghitung peralatan
-    // yang statusnya Habis
-    // ==================================================
-
     judul("6. RINGKASAN STOK PER CABANG");
 
     const stokCabang = d.peralatan.aggregate([
@@ -305,12 +264,6 @@
     print("Menampilkan 5 cabang pertama:");
     printjson(stokCabang.slice(0, 5));
 
-    // ==================================================
-    // 7. DISTRIBUSI DURASI SEWA
-    // Mengelompokkan durasi sewa ke dalam rentang
-    // menggunakan $bucket
-    // ==================================================
-
     judul("7. DISTRIBUSI DURASI SEWA");
 
     const distribusiDurasi = d.penyewaan.aggregate([
@@ -337,10 +290,6 @@
     ]).toArray();
 
     printjson(distribusiDurasi);
-
-    // ==================================================
-    // VERIFIKASI HASIL AGREGASI
-    // ==================================================
 
     judul("VERIFIKASI HASIL AGREGASI");
 
