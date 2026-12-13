@@ -8,7 +8,7 @@ Proyek ini merupakan implementasi basis data NoSQL untuk Sistem Penyewaan Perala
 
 Implementasi meliputi pembuatan koleksi dan validator, pembangkitan data, operasi CRUD, aggregation pipeline, penerapan indeks, serta pengujian fungsionalitas dan konsistensi data.
 
-Lingkungan pengembangan menggunakan MongoDB Atlas M0 (ClusterCamping, AWS Singapore), MongoDB 8.0.39, MongoDB Shell (mongosh) 2.14.3, JavaScript, Visual Studio Code, serta Git dan GitHub.
+Lingkungan pengembangan menggunakan MongoDB Atlas M0 (ClusterCamping, AWS Singapore), MongoDB 8.0.39, MongoDB Shell (mongosh) 2.14.3, MongoDB Database Tools 100.20.1, JavaScript, Visual Studio Code, serta Git dan GitHub.
 
 Repositori: https://github.com/amritaisuari/ProjekNoSQL_Kelompok3
 
@@ -27,24 +27,36 @@ ProjekNoSQL_Kelompok3/
 │   └── 06_pengujian.js
 ├── dump/
 │   └── db_camping/
+│       ├── anggota.bson
+│       ├── anggota.metadata.json
+│       ├── cabang.bson
+│       ├── cabang.metadata.json
+│       ├── peralatan.bson
+│       ├── peralatan.metadata.json
+│       ├── penyewaan.bson
+│       ├── penyewaan.metadata.json
+│       ├── ulasan.bson
+│       └── ulasan.metadata.json
 └── bukti/
 ```
 
-Direktori `skrip/` berisi skrip implementasi, `dump/` digunakan untuk menyimpan cadangan basis data dalam format BSON beserta metadata koleksi, dan `bukti/` berisi dokumentasi hasil implementasi dan pengujian. File `log_kontribusi.md` memuat catatan kontribusi anggota kelompok.
+Direktori `skrip/` berisi skrip implementasi, `dump/` berisi cadangan basis data dalam format BSON beserta metadata koleksi, dan `bukti/` berisi dokumentasi hasil implementasi dan pengujian. File `log_kontribusi.md` memuat catatan kontribusi anggota kelompok.
 
 ## 3. Prasyarat
 
 - [MongoDB Community Server](https://www.mongodb.com/try/download/community) versi 8.0 atau klaster MongoDB Atlas yang dapat diakses.
 - [MongoDB Shell (mongosh)](https://www.mongodb.com/try/download/shell).
-- [MongoDB Database Tools](https://www.mongodb.com/try/download/database-tools) untuk pencadangan dan pemulihan basis data.
+- [MongoDB Database Tools](https://www.mongodb.com/try/download/database-tools) untuk pencadangan (`mongodump`), pemulihan (`mongorestore`), dan pembacaan dokumen BSON (`bsondump`). Versi yang digunakan adalah 100.20.1.
 
-Ekstrak paket proyek dan buka terminal pada direktori utama yang berisi file `README.md`. Pastikan layanan MongoDB lokal telah berjalan pada port 27017 dan gunakan lingkungan pengujian dengan basis data `db_camping` yang masih kosong.
+Ekstrak paket proyek dan buka terminal pada direktori utama yang berisi file `README.md`. Pemeriksaan dapat dilakukan melalui eksekusi skrip (Bagian 4) atau pemulihan cadangan (Bagian 5). Untuk kedua cara tersebut, pastikan layanan MongoDB lokal telah berjalan pada port 27017 dan basis data `db_camping` pada lingkungan pengujian masih kosong. Pembacaan file BSON secara langsung (Bagian 6) hanya memerlukan MongoDB Database Tools dan tidak memerlukan koneksi ke server MongoDB.
 
 Pemeriksaan versi alat:
 
 ```powershell
 mongosh --version
+mongodump --version
 mongorestore --version
+bsondump --version
 ```
 
 ## 4. Implementasi melalui Eksekusi Skrip
@@ -83,9 +95,17 @@ Apabila menggunakan MongoDB Atlas, URI lokal dapat diganti dengan URI klaster pe
 
 Penolakan dokumen tidak valid pada kasus uji negatif merupakan hasil yang diharapkan. Eksekusi dapat dilanjutkan apabila hasil setiap tahap sesuai dengan skenario pengujian dan tidak terdapat galat yang tidak diharapkan.
 
-## 5. Pemulihan Basis Data
+## 5. Pencadangan dan Pemulihan Basis Data
 
-Pemulihan basis data merupakan alternatif pemeriksaan tanpa menjalankan seluruh proses implementasi dari awal. Cadangan basis data ditempatkan pada direktori `dump/db_camping/` dalam bentuk file `.bson` dan `.metadata.json`.
+### 5.1 Hasil Pencadangan
+
+Pencadangan basis data `db_camping` dilakukan pada 13 Desember 2026 menggunakan `mongodump` versi 100.20.1. Seluruh 14.012 dokumen dari lima koleksi berhasil dicadangkan ke direktori `dump/db_camping/` tanpa mengubah data pada MongoDB Atlas.
+
+File `.bson` menyimpan dokumen dalam format biner, sedangkan file `.metadata.json` menyimpan konfigurasi koleksi, termasuk validator dan indeks. Seluruh file yang dihasilkan oleh proses pencadangan dipertahankan dalam direktori `dump/`.
+
+### 5.2 Pemulihan Basis Data
+
+Pemulihan basis data merupakan alternatif pemeriksaan tanpa menjalankan seluruh proses implementasi dari awal.
 
 Gunakan lingkungan MongoDB pengujian dengan basis data tujuan yang kosong. Jalankan perintah berikut melalui terminal pada direktori utama proyek:
 
@@ -95,7 +115,35 @@ mongorestore --uri="mongodb://localhost:27017" --nsInclude="db_camping.*" --stop
 
 Proses pemulihan mencakup dokumen, konfigurasi validator, dan indeks yang tersimpan dalam metadata cadangan. Setelah proses selesai, hasil pemulihan dapat diperiksa melalui MongoDB Shell atau MongoDB Compass.
 
-## 6. Verifikasi Hasil Implementasi
+## 6. Melihat Isi Dokumen BSON
+
+File BSON tidak dapat dibaca secara langsung menggunakan text editor karena menggunakan format biner. Isi dokumen dapat diperiksa dengan `bsondump` tanpa melakukan pemulihan basis data atau mengakses MongoDB Atlas.
+
+### 6.1 Menampilkan Dokumen melalui Terminal
+
+Contoh untuk menampilkan isi koleksi anggota:
+
+```powershell
+bsondump --pretty "dump/db_camping/anggota.bson"
+```
+
+Perintah yang sama dapat digunakan untuk koleksi lainnya dengan menyesuaikan nama file BSON.
+
+### 6.2 Menyimpan Dokumen dalam Format Teks JSON
+
+Untuk membaca seluruh dokumen melalui Visual Studio Code atau text editor lainnya, jalankan perintah berikut dari direktori utama proyek:
+
+```powershell
+bsondump --pretty --outFile="cabang.json" "dump/db_camping/cabang.bson"
+bsondump --pretty --outFile="anggota.json" "dump/db_camping/anggota.bson"
+bsondump --pretty --outFile="peralatan.json" "dump/db_camping/peralatan.bson"
+bsondump --pretty --outFile="penyewaan.json" "dump/db_camping/penyewaan.bson"
+bsondump --pretty --outFile="ulasan.json" "dump/db_camping/ulasan.bson"
+```
+
+Kelima file hasil konversi dapat dibuka melalui text editor. Keluaran `bsondump` berupa rangkaian dokumen Extended JSON, bukan satu array JSON. Konversi ini hanya digunakan untuk membaca isi dokumen, tidak mengubah cadangan asli, dan tidak diperlukan dalam proses pemulihan basis data. File hasil konversi tidak disertakan dalam paket proyek.
+
+## 7. Verifikasi Hasil Implementasi
 
 Buka MongoDB Shell:
 
@@ -123,7 +171,7 @@ Berdasarkan hasil implementasi, jumlah dokumen pada setiap koleksi adalah sebaga
 | ulasan | 12 | 8.590 | 8.602 |
 | **Total** | **34** | **13.978** | **14.012** |
 
-### 6.1 Pemeriksaan Validator
+### 7.1 Pemeriksaan Validator
 
 Schema validation diterapkan pada koleksi `peralatan`, `penyewaan`, dan `ulasan` dengan konfigurasi `validationLevel: "strict"` dan `validationAction: "error"`.
 
@@ -133,7 +181,7 @@ db.getCollectionInfos({ name: "penyewaan" })
 db.getCollectionInfos({ name: "ulasan" })
 ```
 
-### 6.2 Pemeriksaan Indeks
+### 7.2 Pemeriksaan Indeks
 
 ```javascript
 db.penyewaan.getIndexes()
@@ -144,8 +192,9 @@ Indeks yang diterapkan dalam proyek ini meliputi `idx_esr_cabang_tgl_biaya`, `uq
 
 Dokumentasi hasil eksekusi skrip, pengujian, dan verifikasi tersedia pada direktori `bukti/` sesuai kelengkapan paket proyek.
 
-## 7. Dokumentasi Referensi
+## 8. Dokumentasi Referensi
 
 - [MongoDB Shell – Write Scripts](https://www.mongodb.com/docs/mongodb-shell/write-scripts/)
 - [MongoDB Database Tools – mongodump](https://www.mongodb.com/docs/database-tools/mongodump/)
 - [MongoDB Database Tools – mongorestore](https://www.mongodb.com/docs/database-tools/mongorestore/)
+- [MongoDB Database Tools – bsondump](https://www.mongodb.com/docs/database-tools/bsondump/)
